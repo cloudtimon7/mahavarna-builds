@@ -234,6 +234,9 @@
         if (!['cash', 'upi', 'custom'].includes(payload.payment_method)) throw axErr('No internet: online card/QR payments need a connection. Take cash, UPI or another counter payment.');
         if (payload.promo_code) throw axErr('No internet: promo codes need a connection. Remove the promo code or use a bill discount.');
         if (payload.wallet_amount > 0) throw axErr('No internet: wallet payment needs a connection.');
+        if (payload.payment_method === 'custom' && /^credit/i.test(payload.custom_payment_method_name || '') && !payload.customer_id) {
+            if (String(payload.walkin_customer_mobile || '').replace(/\D/g, '').length < 10 || !String(payload.walkin_customer_name || '').trim()) throw axErr('Credit sale: enter the customer\'s name and 10-digit mobile number.', 422);
+        }
         const storeId = parseInt(payload.store_id, 10) || storeIdNow();
         const cat = await kvGet('cat:' + storeId);
         if (!cat) throw axErr('No internet, and the product list is not saved on this device yet.');
