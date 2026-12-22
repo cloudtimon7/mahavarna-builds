@@ -264,13 +264,14 @@
         }
         let discount = 0;
         if (payload.discount_type && payload.discount_value > 0) discount = payload.discount_type === 'percent' ? sub * Math.min(100, payload.discount_value) / 100 : Math.min(sub, payload.discount_value);
-        const total = Math.round((sub - discount) * 100) / 100;
+        const charges = [['Booking charges', Number(payload.booking_charge || 0)], ['Transport charges', Number(payload.transport_charge || 0)]].filter((c) => c[1] > 0);
+        const total = Math.round((sub - discount + charges.reduce((a, c) => a + c[1], 0)) * 100) / 100;
         const ref = newRef();
         const sale = {
             ref, storeId, payload, status: 'pending', error: null, orderId: null, tries: 0,
             soldAt: new Date().toISOString(),
             receipt: {
-                lines, sub, discount, total, rate,
+                lines, sub, discount, total, rate, charges,
                 method: payload.payment_method === 'custom' ? (payload.custom_payment_method_name || 'Other') : payload.payment_method.toUpperCase(),
                 reference: payload.payment_reference || '',
                 customer: payload.walkin_customer_name || (payload.customer_id ? 'Customer #' + payload.customer_id : 'Walk-in customer'),
@@ -290,7 +291,9 @@
     function receiptHtml(s) {
         const r = s.receipt;
         const d = new Date(s.soldAt);
-        const tax = r.rate > 0 ? r.total * r.rate / (100 + r.rate) : 0;
+        const chg = r.charges || [];
+        const goods = r.total - chg.reduce((a, c) => a + c[1], 0);
+        const tax = r.rate > 0 ? goods * r.rate / (100 + r.rate) : 0;
         const half = Math.round(tax / 2 * 100) / 100;
         const rows = r.lines.map((l) => `<tr><td>${esc(l.title)}${l.variant ? '<br><small>' + esc(l.variant) + '</small>' : ''}${l.addons.length ? '<br><small>+ ' + esc(l.addons.join(', ')) + '</small>' : ''}</td><td class=r>${l.qty}</td><td class=r>${money(l.unit)}</td><td class=r>${money(l.line)}</td></tr>`).join('');
         return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(s.orderId ? '#' + s.orderId : s.ref)}</title><meta name="viewport" content="width=device-width">
@@ -301,6 +304,7 @@
 <table><tr><th>Item</th><th class=r>Qty</th><th class=r>Rate</th><th class=r>Amount</th></tr>${rows}</table>
 <table class="tot"><tr><td>Subtotal</td><td class=r>${money(r.sub)}</td></tr>${r.discount > 0 ? `<tr><td>Discount</td><td class=r>- ${money(r.discount)}</td></tr>` : ''}
 ${tax > 0 ? `<tr><td class=m>CGST ${r.rate / 2}% (included)</td><td class="r m">${money(half)}</td></tr><tr><td class=m>SGST ${r.rate / 2}% (included)</td><td class="r m">${money(tax - half)}</td></tr>` : ''}
+${chg.map((c) => `<tr><td>${esc(c[0])}</td><td class=r>${money(c[1])}</td></tr>`).join('')}
 <tr class="big"><td>Total</td><td class=r>${money(r.total)}</td></tr><tr><td class=m>Paid by</td><td class="r m">${esc(r.method)}${r.reference ? ' · ' + esc(r.reference) : ''}</td></tr></table>
 <div class="c m">Thank you for shopping with us!</div>
 <div class="c np" style="margin-top:12px"><button onclick="print()" style="padding:8px 16px;font:inherit">Print</button></div>
