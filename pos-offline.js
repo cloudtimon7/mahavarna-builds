@@ -295,18 +295,24 @@
         const goods = r.total - chg.reduce((a, c) => a + c[1], 0);
         const tax = r.rate > 0 ? goods * r.rate / (100 + r.rate) : 0;
         const half = Math.round(tax / 2 * 100) / 100;
-        const rows = r.lines.map((l) => `<tr><td>${esc(l.title)}${l.variant ? '<br><small>' + esc(l.variant) + '</small>' : ''}${l.addons.length ? '<br><small>+ ' + esc(l.addons.join(', ')) + '</small>' : ''}</td><td class=r>${l.qty}</td><td class=r>${money(l.unit)}</td><td class=r>${money(l.line)}</td></tr>`).join('');
+        const grp = new Map();
+        for (const l of r.lines) {
+            const k = l.title + '|' + Number(l.unit).toFixed(2);
+            const g = grp.get(k) || { title: l.title, unit: l.unit, qty: 0, line: 0 };
+            g.qty += l.qty; g.line += l.line; grp.set(k, g);
+        }
+        const rows = [...grp.values()].map((l, n) => `<tr><td colspan=3 style="border:0;padding-top:6px">${n + 1}. ${esc(String(l.title).toUpperCase())}</td></tr><tr><td>${l.qty} pcs</td><td class=r>${Number(l.unit).toFixed(2)}</td><td class=r>${Number(l.line).toFixed(2)}</td></tr>`).join('');
         return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(s.orderId ? '#' + s.orderId : s.ref)}</title><meta name="viewport" content="width=device-width">
 <style>body{font:16px/1.45 Arial,Helvetica,sans-serif;font-weight:600;color:#000;margin:0;padding:14px;max-width:80mm}h1{font-size:21px;margin:0 0 2px;text-align:center}.c{text-align:center}.m{color:#000;font-size:14px}table{width:100%;border-collapse:collapse;margin:8px 0}td,th{padding:4px 0;border-bottom:1px dashed #555;vertical-align:top;font-size:15px}th{text-align:left;font-size:14px;color:#000;font-weight:800}.r{text-align:right}.tot td{border:0;padding:2px 0}.big td{font-size:23px;font-weight:900;border-top:2px solid #000;padding-top:6px}.tag{display:inline-block;border:1px solid #111;border-radius:4px;padding:1px 6px;font-size:10px;margin-top:4px}@media print{.np{display:none}body{padding:0}}</style></head><body>
 <h1>${esc(SHOP)}</h1><div class="c m">Cash bill${s.orderId ? ' · Order #' + s.orderId : ''}<br>${esc(s.ref)}<br>${d.toLocaleString('en-IN')}</div>
 <div class="c"><span class="tag">${s.status === 'synced' ? 'Uploaded' : 'Billed offline - will upload when online'}</span></div>
 <div class="m" style="margin-top:8px">${esc(r.customer)}${r.mobile ? ' · ' + esc(r.mobile) : ''}</div>
-<table><tr><th>Item</th><th class=r>Qty</th><th class=r>Rate</th><th class=r>Amount</th></tr>${rows}</table>
+<table><tr><th colspan=3># Item</th></tr><tr><th>Qty</th><th class=r>Price</th><th class=r>Amount</th></tr>${rows}</table>
 <table class="tot"><tr><td>Subtotal</td><td class=r>${money(r.sub)}</td></tr>${r.discount > 0 ? `<tr><td>Discount</td><td class=r>- ${money(r.discount)}</td></tr>` : ''}
 ${tax > 0 ? `<tr><td class=m>CGST ${r.rate / 2}% (included)</td><td class="r m">${money(half)}</td></tr><tr><td class=m>SGST ${r.rate / 2}% (included)</td><td class="r m">${money(tax - half)}</td></tr>` : ''}
 ${chg.map((c) => `<tr><td>${esc(c[0])}</td><td class=r>${money(c[1])}</td></tr>`).join('')}
 <tr class="big"><td>Total</td><td class=r>${money(r.total)}</td></tr><tr><td class=m>Paid by</td><td class="r m">${esc(r.method)}${r.reference ? ' · ' + esc(r.reference) : ''}</td></tr></table>
-<div class="c m">Thank you for shopping with us!</div>
+<div class="c" style="font-weight:800;margin-top:6px">Thank you! Visit again.</div><div class="c">For online shopping, visit<br><b>www.mahavarna.com</b></div>
 <div class="c np" style="margin-top:12px"><button onclick="print()" style="padding:8px 16px;font:inherit">Print</button></div>
 <script>setTimeout(function(){try{print()}catch(e){}},300)</script></body></html>`;
     }
